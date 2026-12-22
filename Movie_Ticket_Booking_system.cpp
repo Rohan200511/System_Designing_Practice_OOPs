@@ -34,7 +34,7 @@ public:
     }
 
     void addMovies(string showID , string movie_name , string screen_type , double price , int seats){
-        if(!movies.count(showID) || price <= 0 || seats <= 0){
+        if(movies.count(showID) || price <= 0 || seats <= 0){
             throw invalid_argument("\nInvalid Enteries Entered\n");
         }
         movies.insert({showID , {movie_name , screen_type , price , seats}});
@@ -50,9 +50,8 @@ public:
             throw invalid_argument("\nEnter correct Show ID or No. of tickets.\n");
         }
         if(noOftickets > availableSeats(showID)){
-            throw invalid_argument( noOftickets + " are not availabl.");
+            throw invalid_argument(to_string(noOftickets) + " are not availabl.");
         }
-        setSeats(showID , noOftickets);
         return movies[showID].price * noOftickets;
     }
 };
@@ -117,6 +116,19 @@ public:
         return 0.0;
     }
 
+    long double couponDiscount(string couponCode , double subTotal){
+        if (couponCode == "None")
+            return 0.0;
+
+        if (couponCode != "MOVIE200")
+            throw invalid_argument("Invalid Coupon");
+
+        if (subTotal < 1500)
+            return 0.0;
+
+        return 200.0;
+    }
+
     void calculateTotalBill(string showID , int noOfTickets , unordered_set<string>& extra_services){
         long double Subtotal = 0;
 
@@ -130,14 +142,31 @@ public:
 
         Subtotal += TicketPrice + ExtraPrice;
 
-        long double Discount = calculateDiscount(noOfTickets , Subtotal);
+        cout << "\nHave a Coupon Code? Enter it: (Enter 'None' if not)\n";
+        string couponCode;
+        cin >> couponCode;
+
+        long double TicketDiscount = calculateDiscount(noOfTickets , TicketPrice);
+        long double CouponDiscount = couponDiscount(couponCode , Subtotal);
+
+        string promotion = "None";
+
+        if (TicketDiscount > 0 && TicketDiscount >= CouponDiscount) {
+            promotion = "Ticket Discount";
+        }
+        else if (CouponDiscount > 0) {
+            promotion = "MOVIE200";
+        }
 
         cout << "\nComponent" << "                " << "Amount(Rs.)\n";
         cout << "Tickets" << "                  " << TicketPrice << endl;
         cout << "AddOns" << "                  " << ExtraPrice << endl;
         cout << "Subtotal" << "                  " << Subtotal << endl;
-        cout << "Discount" << "                  " << Discount << endl;
-        cout << "Total Payable" << "                  " << Subtotal - Discount << endl << endl;
+         cout << "Promotion: " << "                  " << promotion << endl;
+        cout << "Discount" << "                  " << max(CouponDiscount , TicketDiscount) << endl;
+        cout << "Total Payable" << "                  " << Subtotal - max(CouponDiscount , TicketDiscount) << endl << endl;
+
+        movie.setSeats(showID , noOfTickets);
 
         cout << "Remaining Seats for " << showID << " : " << movie.availableSeats(showID);
     }
@@ -150,6 +179,11 @@ int main(){
     AdditionalServices extraServices;
 
     Billing checkout(movie , extraServices);
+
+    //Phase2
+
+    movie.addMovies("S4" , "Avatar" , "IMAX" , 500 , 20);
+    extraServices.addExtraServices("3D Glasses" , "Per ticket" , 50);
 
     movie.displayMovieCatalogue();
     cout << "\nSelect the ShowID\n";
@@ -170,18 +204,25 @@ int main(){
     unordered_set<string>selected_addons;
     string addon;
 
-    cout << "\nSelect AddOns (Enter 'done' when done)\n";
+    if(wantAddon == 1){
+        cout << "\nSelect AddOns (Enter 'done' when done)\n";
 
-    while(getline(cin >> ws , addon)){
-        if(addon == "done") break;
-        if(movie.getScreenType(showID) == "Premium" && addon == "Recliner Upgrade"){
-            throw invalid_argument("\nThis AddOn is not Available for this Show.\n");
+        while(getline(cin >> ws , addon)){
+            if(addon == "done") break;
+            if(movie.getScreenType(showID) != "Premium" && addon == "Recliner Upgrade"){
+                throw invalid_argument("\nThis AddOn is not Available for this Show.\n");
+            }
+            else if(movie.getScreenType(showID) != "IMAX" && addon == "3D Glasses"){
+                throw invalid_argument("\nThis AddOn is not Available for this Show.\n");
+            }
+            selected_addons.insert(addon);
         }
-        selected_addons.insert(addon);
     }
 
+    cout << "\nClick Here for Checkout\n\n";
     checkout.calculateTotalBill(showID , noOfTickets , selected_addons);
 
+    
     return 0;
 }
 
